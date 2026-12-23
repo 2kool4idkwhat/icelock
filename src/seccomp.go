@@ -209,6 +209,7 @@ func setupSeccomp(cfg *config) {
 			})
 		}
 
+		// TODO: replace this with a landlock-based implementation once available
 		if !cfg.UserNamespaces {
 			rules = append(rules,
 				// TODO: test on arm64 (since apparently the clone() syscall args order is

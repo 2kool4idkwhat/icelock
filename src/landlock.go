@@ -116,27 +116,27 @@ func setupLandlock(cfg *config) {
 		scopedAccess |= llsys.ScopeAbstractUnixSocket
 	}
 
-	llConfig, err := landlock.NewConfig(handledAccessFs, handledAccessNet, scopedAccess)
-	if err != nil {
-		log.Error("Failed to create landlock config: %v", err)
-		os.Exit(1)
+	llConfig := landlock.Config{
+		HandledAccessFS:  handledAccessFs,
+		HandledAccessNet: handledAccessNet,
+		Scoped:           scopedAccess,
 	}
-	*llConfig = llConfig.DisableLoggingForOriginatingProcess()
+	llConfig = llConfig.DisableLoggingForOriginatingProcess()
 
 	if cfg.AuditLogNewExecOn {
-		*llConfig = llConfig.EnableLoggingForSubprocesses()
+		llConfig = llConfig.EnableLoggingForSubprocesses()
 	}
 	if cfg.AuditLogSubdomainsOff {
-		*llConfig = llConfig.DisableLoggingForSubdomains()
+		llConfig = llConfig.DisableLoggingForSubdomains()
 	}
 
 	if cfg.BestEffort {
-		*llConfig = llConfig.BestEffort()
+		llConfig = llConfig.BestEffort()
 	}
 
 	log.Info("Landlock config: %s", llConfig.String())
 
-	err = llConfig.Restrict(rules...)
+	err := llConfig.Restrict(rules...)
 	if err != nil {
 		log.Error("Failed to apply landlock restrictions: %v", err)
 		os.Exit(1)
