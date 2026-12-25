@@ -37,6 +37,9 @@ const (
 	flagSignals      = "signals"
 	flagAbstractUnix = "abstract-unix"
 
+	flagNsAll = "ns-all"
+	flagCap   = "cap"
+
 	flagAudit             = "audit"
 	flagNoAuditSubdomains = "no-audit-subdomains"
 
@@ -44,7 +47,6 @@ const (
 	flagSeccompPrint    = "seccomp-print"
 	flagSeccompPrintBPF = "seccomp-print-bpf"
 	flagBlockMfdExec    = "block-mfd-exec"
-	flagUserns          = "userns"
 	flagAfNetlink       = "netlink"
 	flagAfInet          = "inet"
 	flagAfObscure       = "obscure-socket-af"
@@ -57,17 +59,16 @@ const (
 	flagSysvMQ          = "sysv-mq"
 	flagPrivilegedSys   = "privileged-syscalls"
 
-	flagKeepCaps = "keep-caps"
-
 	flagMdwe = "mdwe"
 )
 
 const (
-	categoryFilesystem = "Filesystem"
-	categoryNetwork    = "Network"
-	categoryScope      = "Scope"
-	categoryAudit      = "Audit Subsystem Logging"
-	categorySeccomp    = "Seccomp"
+	categoryFilesystem        = "Filesystem"
+	categoryNetwork           = "Network"
+	categoryScope             = "Scope"
+	categoryNamespacesAndCaps = "Namespaces and Capabilities"
+	categoryAudit             = "Audit Subsystem Logging"
+	categorySeccomp           = "Seccomp"
 )
 
 type config struct {
@@ -90,6 +91,9 @@ type config struct {
 	SignalsScoped      bool
 	AbstractUnixScoped bool
 
+	NamespacesRestricted bool
+	CapAllowed           []string
+
 	AuditLogNewExecOn     bool
 	AuditLogSubdomainsOff bool
 
@@ -97,7 +101,6 @@ type config struct {
 	SeccompPrint    bool
 	SeccompPrintBPF bool
 	BlockMfdExec    bool
-	UserNamespaces  bool
 	AfNetlink       bool
 	AfInet          bool
 	AfObscure       bool
@@ -109,8 +112,6 @@ type config struct {
 	PosixMQ         bool
 	SysvMQ          bool
 	PrivilegedSys   bool
-
-	KeepCaps bool
 
 	Mdwe bool
 }
@@ -236,6 +237,17 @@ func main() {
 			},
 
 			&cli.BoolFlag{
+				Name:     flagNsAll,
+				Usage:    "don't restrict usage of namespaces",
+				Category: categoryNamespacesAndCaps,
+			},
+			&cli.StringSliceFlag{
+				Name:     flagCap,
+				Usage:    "allow using this capability",
+				Category: categoryNamespacesAndCaps,
+			},
+
+			&cli.BoolFlag{
 				Name:     flagAudit,
 				Usage:    "turn on logging for the landlock domain",
 				Category: categoryAudit,
@@ -256,11 +268,6 @@ func main() {
 			&cli.BoolFlag{
 				Name:     flagBlockMfdExec,
 				Usage:    "block creating memfds with MFD_EXEC (but not implicitly executable memfds)",
-				Category: categorySeccomp,
-			},
-			&cli.BoolFlag{
-				Name:     flagUserns,
-				Usage:    "allow creating user namespaces",
 				Category: categorySeccomp,
 			},
 			&cli.BoolFlag{
@@ -320,11 +327,6 @@ func main() {
 			},
 
 			&cli.BoolFlag{
-				Name:  flagKeepCaps,
-				Usage: "don't drop capabilities",
-			},
-
-			&cli.BoolFlag{
 				Name:  flagMdwe,
 				Usage: "block W&X memory with the PR_MDWE_REFUSE_EXEC_GAIN prctl flag",
 			},
@@ -366,6 +368,9 @@ func main() {
 				SignalsScoped:      !cmd.Bool(flagSignals),
 				AbstractUnixScoped: !cmd.Bool(flagAbstractUnix),
 
+				NamespacesRestricted: !cmd.Bool(flagNsAll),
+				CapAllowed:           cmd.StringSlice(flagCap),
+
 				AuditLogNewExecOn:     cmd.Bool(flagAudit),
 				AuditLogSubdomainsOff: cmd.Bool(flagNoAuditSubdomains),
 
@@ -373,7 +378,6 @@ func main() {
 				SeccompPrint:    cmd.Bool(flagSeccompPrint),
 				SeccompPrintBPF: cmd.Bool(flagSeccompPrintBPF),
 				BlockMfdExec:    cmd.Bool(flagBlockMfdExec),
-				UserNamespaces:  cmd.Bool(flagUserns),
 				AfNetlink:       cmd.Bool(flagAfNetlink),
 				AfInet:          cmd.Bool(flagAfInet),
 				AfObscure:       cmd.Bool(flagAfObscure),
@@ -386,19 +390,11 @@ func main() {
 				SysvMQ:          cmd.Bool(flagSysvMQ),
 				PrivilegedSys:   cmd.Bool(flagPrivilegedSys),
 
-				KeepCaps: cmd.Bool(flagKeepCaps),
-
 				Mdwe: cmd.Bool(flagMdwe),
 			}
 
 			log.SetLevel(cfg.LogLevel)
 			log.Debug("Icelock config: %+v", cfg)
-
-			// libcap uses libpsx which needs to read /proc/pid/task, so we have
-			// to drop caps before setting up landlock
-			// (go-landlock used to implicitly add a rule to allow that, but now it
-			// only does that if LANDLOCK_RESTRICT_SELF_TSYNC isn't available)
-			setupCaps(&cfg)
 
 			setupLandlock(&cfg)
 			setupSeccomp(&cfg)

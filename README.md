@@ -37,12 +37,13 @@ Under the hood filesystem rules are created using file descriptors (not path str
 
 ### Kernel compatibility
 
-Icelock currently targets Landlock v10 ABI
+Icelock currently targets Landlock v12 ABI
 
 You can use the `--best-effort` flag to run icelock on older kernels, but this will weaken the sandbox
 
 Landlock ABI version | Minimum upstream kernel version | New features
 ---------------------|---------------------------------|-------------
+12 | 7.4  | namespaces and capability restrictions
 10 | 7.2  | UDP port restrictions
 9  | 7.1  | pathname unix socket restrictions (**prevents sandbox escape via D-bus**)
 7  | 6.15 | audit logging
@@ -57,8 +58,6 @@ Landlock ABI version | Minimum upstream kernel version | New features
 - landrun only passes the env vars that you explicitly specify, which makes it very annoying to use
 
 - icelock uses seccomp (in addition to Landlock)
-
-- icelock drops capabilities by default
 
 - landrun has flags for automatically adding the app executable/libraries to RX paths
 

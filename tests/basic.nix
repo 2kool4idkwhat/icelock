@@ -159,8 +159,8 @@ pkgs.testers.runNixOSTest {
     # LANDLOCK_ACCESS_FS_MAKE_BLOCK, so creating device nodes should always
     # fail if FS access is restricted
     # (these vm tests run as root so we have CAP_MKNOD)
-    ${fail "--rx / --rw / --keep-caps -- mknod /dev/testnull c 1 3"}
-    ${succeed "--unrestricted-fs --keep-caps -- mknod /dev/testnull c 1 3"}
+    ${fail "--rx / --rw / --cap CAP_MKNOD -- mknod /dev/testnull c 1 3"}
+    ${succeed "--unrestricted-fs --cap CAP_MKNOD -- mknod /dev/testnull c 1 3"}
 
     ### FS - INVALID PATHS ###
     # icelock should ignore specified paths that don't exist
@@ -190,6 +190,24 @@ pkgs.testers.runNixOSTest {
     ${failCmd "${./signal.sh}"}
     ${failCmd "${./signal.sh} --abstract-unix"}
     ${succeedCmd "${./signal.sh} --signals"}
+
+    ### NAMESPACES ###
+    ${fail    "--rx / --cap CAP_SYS_ADMIN -- unshare --user --net echo aaa"}
+    ${succeed "--rx / --cap CAP_SYS_ADMIN --ns-all -- unshare --user --net echo aaa"}
+    ${succeed "--rx / --cap cap_sys_admin --ns-all -- unshare --user --net echo aaa"}
+
+    # landlock implicitly blocks modifying fs topology if fs access rights are handled
+    ${fail    "--cap CAP_SYS_ADMIN --ns-all --rx / --rw / -- unshare --mount echo aaa"}
+    ${succeed "--cap CAP_SYS_ADMIN --ns-all --unrestricted-fs -- unshare --mount echo aaa"}
+
+    ### CAPABILITIES ###
+    ${succeedCmd "mkdir -p /tmp/chown-cap-test"}
+
+    ${fail    "--unrestricted-fs -- chown messagebus /tmp/chown-cap-test"}
+    ${succeed "--unrestricted-fs --cap CAP_CHOWN -- chown messagebus /tmp/chown-cap-test"}
+
+    # make sure there's an error if unknown cap is specified
+    ${fail "--unrestricted-fs --cap CAP_AAAAA -- pwd"}
 
     ### SECCOMP - SOCKETS ###
     ${fail "--rx / -- socket-test --af inet"}
@@ -247,25 +265,6 @@ pkgs.testers.runNixOSTest {
     ${succeed "--rx / -- setarch linux64 -- pwd"}
     ${fail "--rx / -- setarch linux32 -- pwd"}
     ${succeed "--rx / --emulation -- setarch linux32 -- pwd"}
-
-    ### NAMESPACES ###
-    ${fail "--rx / -- unshare --user --net echo aaa"}
-    ${succeed "--rx / --userns -- unshare --user --net echo aaa"}
-    ${succeed "--rx / --no-seccomp -- unshare --user --net echo aaa"}
-
-    # we aren't supposed to block creating other types of namespaces (these vm tests run
-    # as root inside the vm, so we have CAP_SYS_ADMIN and thus should be able to create them)
-    ${succeed "--rx / --keep-caps -- unshare --net echo aaa"}
-
-    # landlock implicitly blocks modifying fs topology if fs access rights are handled
-    ${fail "--keep-caps --rx / --rw / -- unshare --mount echo aaa"}
-    ${succeed "--keep-caps --unrestricted-fs -- unshare --mount echo aaa"}
-
-    ### CAPABILITIES ###
-    ${succeedCmd "mkdir -p /tmp/chown-cap-test"}
-
-    ${fail "--unrestricted-fs -- chown messagebus /tmp/chown-cap-test"}
-    ${succeed "--unrestricted-fs --keep-caps -- chown messagebus /tmp/chown-cap-test"}
 
     ### MDWE ###
     ${succeed "--unrestricted-fs -- mdwe-test"}

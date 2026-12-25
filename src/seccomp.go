@@ -209,35 +209,6 @@ func setupSeccomp(cfg *config) {
 			})
 		}
 
-		// TODO: replace this with a landlock-based implementation once available
-		if !cfg.UserNamespaces {
-			rules = append(rules,
-				// TODO: test on arm64 (since apparently the clone() syscall args order is
-				//  different there)
-				seccompRule{
-					Action:   actionEPERM,
-					Syscall:  unix.SYS_CLONE,
-					Arg:      0,
-					Op:       seccomp.CompareMaskedEqual,
-					OpValue1: unix.CLONE_NEWUSER,
-					OpValue2: unix.CLONE_NEWUSER,
-				},
-
-				seccompRule{
-					Action:   actionEPERM,
-					Syscall:  unix.SYS_UNSHARE,
-					Arg:      0,
-					Op:       seccomp.CompareMaskedEqual,
-					OpValue1: unix.CLONE_NEWUSER,
-					OpValue2: unix.CLONE_NEWUSER,
-				},
-			)
-
-			// seccomp can't look into clone3() args, so we block it with ENOSYS so that the app
-			// falls back to clone(). Flatpak also does this
-			blockedSyscallsENOSYS = append(blockedSyscallsENOSYS, "clone3")
-		}
-
 		// most apps don't need to access the kernel keyring
 		if !cfg.Keyring {
 			blockedSyscallsEPERM = append(blockedSyscallsEPERM,

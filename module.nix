@@ -110,12 +110,20 @@ in
       default = false;
     };
 
+    namespaces = {
+      restrict = mkOption {
+        type = bool;
+        default = true;
+      };
+    };
+
+    cap.allowed = mkOption {
+      type = listOf str;
+      default = [ ];
+    };
+
     seccomp = {
       blockMfdExec = mkOption {
-        type = bool;
-        default = false;
-      };
-      userNamespaces = mkOption {
         type = bool;
         default = false;
       };
@@ -169,10 +177,6 @@ in
       type = bool;
       default = false;
     };
-    keepCaps = mkOption {
-      type = bool;
-      default = false;
-    };
   };
 
   config =
@@ -201,8 +205,10 @@ in
           (boolOpt "--signals" config.signals)
           (boolOpt "--abstract-unix" config.abstractUnixSockets)
 
+          (boolOpt "--ns-all" (!config.namespaces.restrict))
+          (listOpt "--cap" config.cap.allowed)
+
           (boolOpt "--block-mfd-exec" config.seccomp.blockMfdExec)
-          (boolOpt "--userns" config.seccomp.userNamespaces)
           (boolOpt "--netlink" config.seccomp.netlinkSockets)
           (boolOpt "--keyring" config.seccomp.keyring)
           (boolOpt "--devel" config.seccomp.debuggerSyscalls)
@@ -212,7 +218,6 @@ in
           (boolOpt "--privileged-syscalls" config.seccomp.privilegedSyscalls)
 
           (boolOpt "--mdwe" config.mdwe)
-          (boolOpt "--keep-caps" config.keepCaps)
         ]
       );
     in

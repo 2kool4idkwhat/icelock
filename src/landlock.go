@@ -7,6 +7,7 @@ import (
 
 	"github.com/landlock-lsm/go-landlock/landlock"
 	llsys "github.com/landlock-lsm/go-landlock/landlock/syscall"
+	"kernel.org/pub/linux/libs/security/libcap/cap"
 )
 
 const (
@@ -55,6 +56,7 @@ func setupLandlock(cfg *config) {
 	var handledAccessFs landlock.AccessFSSet
 	var handledAccessNet landlock.AccessNetSet
 	var scopedAccess landlock.ScopedSet
+	var handledPerms landlock.PermissionSet = llsys.PermissionCapabilityUse
 
 	if cfg.FsRestricted {
 		handledAccessFs = accessFSAll
@@ -116,10 +118,31 @@ func setupLandlock(cfg *config) {
 		scopedAccess |= llsys.ScopeAbstractUnixSocket
 	}
 
+	if cfg.NamespacesRestricted {
+		handledPerms |= llsys.PermissionNamespaceUse
+	}
+
+	for _, capName := range cfg.CapAllowed {
+		capName = strings.ToLower(capName)
+
+		resolvedCap, err := cap.FromName(capName)
+		if err != nil {
+			log.Error(`Failed to resolve capability name "%s": %v`, capName, err)
+			os.Exit(1)
+		}
+
+		log.Debug("Allowing capability %s (%d)", capName, resolvedCap)
+
+		rules = append(rules,
+			landlock.UseCapabilities(int(resolvedCap)),
+		)
+	}
+
 	llConfig := landlock.Config{
-		HandledAccessFS:  handledAccessFs,
-		HandledAccessNet: handledAccessNet,
-		Scoped:           scopedAccess,
+		HandledAccessFS:    handledAccessFs,
+		HandledAccessNet:   handledAccessNet,
+		Scoped:             scopedAccess,
+		HandledPermissions: handledPerms,
 	}
 	llConfig = llConfig.DisableLoggingForOriginatingProcess()
 

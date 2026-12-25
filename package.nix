@@ -10,7 +10,7 @@ buildGoModule {
   name = "icelock";
   src = ./src;
 
-  vendorHash = "sha256-BnzDW0lmYSva2Ddc0Hwg/3AZ/cdU3nleEl+R2HJAizs=";
+  vendorHash = "sha256-kFVodaBodn6FXw41UbcpohZiC+cLd61oH/ri0jIRiPU=";
 
   nativeBuildInputs = [
     pkg-config
